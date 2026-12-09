@@ -13,16 +13,17 @@ describe('hello endpoint contract', () => {
 
   // Port 0 lets the operating system pick a free port, so the suite never collides with a
   // development server holding 3000 or with a parallel run; the port is read back once bound.
-  before(() => new Promise((resolve) => {
+  before(() => new Promise((resolve, reject) => {
     server = createServer();
+    server.once('error', reject);
     server.listen(0, '127.0.0.1', () => {
       baseUrl = `http://127.0.0.1:${server.address().port}`;
       resolve();
     });
   }));
 
-  after(() => new Promise((resolve) => {
-    server.close(resolve);
+  after(() => new Promise((resolve, reject) => {
+    server.close((error) => (error ? reject(error) : resolve()));
   }));
 
   it('GET /hello returns 200 and the exact body Hello world', async () => {
@@ -49,6 +50,7 @@ describe('hello endpoint contract', () => {
     const body = await response.text();
 
     assert.strictEqual(response.status, 200);
+    assert.strictEqual(response.headers.get('content-type'), 'text/plain; charset=utf-8');
     assert.strictEqual(response.headers.get('content-length'), '11');
     assert.strictEqual(body, '');
   });
@@ -59,6 +61,8 @@ describe('hello endpoint contract', () => {
 
     assert.strictEqual(response.status, 405);
     assert.strictEqual(response.headers.get('allow'), 'GET, HEAD');
+    assert.strictEqual(response.headers.get('content-type'), 'text/plain; charset=utf-8');
+    assert.strictEqual(response.headers.get('content-length'), '18');
     assert.strictEqual(body, 'Method Not Allowed');
   });
 
@@ -68,6 +72,46 @@ describe('hello endpoint contract', () => {
 
     assert.strictEqual(response.status, 404);
     assert.strictEqual(response.headers.get('content-type'), 'text/plain; charset=utf-8');
+    assert.strictEqual(response.headers.get('content-length'), '9');
     assert.strictEqual(body, 'Not Found');
+
+    // The match is exact, so a trailing slash makes a different pathname that the endpoint does
+    // not serve.
+    const trailingSlashResponse = await fetch(`${baseUrl}/hello/`);
+    const trailingSlashBody = await trailingSlashResponse.text();
+
+    assert.strictEqual(trailingSlashResponse.status, 404);
+    assert.strictEqual(trailingSlashBody, 'Not Found');
+
+    // The match is case-sensitive, so an upper-case spelling of the path is not the endpoint.
+    const upperCaseResponse = await fetch(`${baseUrl}/HELLO`);
+    const upperCaseBody = await upperCaseResponse.text();
+
+    assert.strictEqual(upperCaseResponse.status, 404);
+    assert.strictEqual(upperCaseBody, 'Not Found');
+
+    // A path that merely begins with /hello is not the endpoint either, which a prefix
+    // comparison would wrongly serve.
+    const prefixedResponse = await fetch(`${baseUrl}/helloXYZ`);
+    const prefixedBody = await prefixedResponse.text();
+
+    assert.strictEqual(prefixedResponse.status, 404);
+    assert.strictEqual(prefixedBody, 'Not Found');
+
+    // Any method on an unserved path gets the same 404, so the pathname is decided before the
+    // method.
+    const postResponse = await fetch(`${baseUrl}/goodbye`, { method: 'POST' });
+    const postBody = await postResponse.text();
+
+    assert.strictEqual(postResponse.status, 404);
+    assert.strictEqual(postBody, 'Not Found');
+
+    // HEAD is answered by the same fallthrough, so an unserved path is a 404 for that method too.
+    const headResponse = await fetch(`${baseUrl}/goodbye`, { method: 'HEAD' });
+    const headBody = await headResponse.text();
+
+    assert.strictEqual(headResponse.status, 404);
+    assert.strictEqual(headResponse.headers.get('content-length'), '9');
+    assert.strictEqual(headBody, '');
   });
 });
