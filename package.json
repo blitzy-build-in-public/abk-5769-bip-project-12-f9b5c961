@@ -1,0 +1,14 @@
+{
+  "name": "nodejs-hello-endpoint",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A minimal Node.js tutorial API with a single GET /hello endpoint that returns \"Hello world\".",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": "22.x"
+  }
+}
