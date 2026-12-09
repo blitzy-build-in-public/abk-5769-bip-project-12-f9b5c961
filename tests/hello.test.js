@@ -13,11 +13,15 @@ describe('hello endpoint contract', () => {
   let baseUrl;
 
   // Port 0 lets the operating system pick a free port, so the suite never collides with a
-  // development server holding 3000 or with a parallel run; the port is read back once bound.
+  // development server holding 3000 or with a parallel run; the port is read back once bound. The
+  // bind-failure listener is detached once the port is bound, so a later server error is not
+  // absorbed by a hook that has already settled and instead surfaces as a failure.
   before(() => new Promise((resolve, reject) => {
+    const onBindError = (error) => reject(error);
     server = createServer();
-    server.once('error', reject);
+    server.once('error', onBindError);
     server.listen(0, '127.0.0.1', () => {
+      server.removeListener('error', onBindError);
       baseUrl = `http://127.0.0.1:${server.address().port}`;
       resolve();
     });
