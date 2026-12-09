@@ -61,11 +61,13 @@ A port that cannot be used is refused with one sentence on stderr, an exit code 
 PORT=abc npm start
 ```
 
+npm prints the same four-line banner it prints for a successful start — the blank line, the two `>` lines naming the package and the script it runs, and the second blank line — and stops there. The line the application itself writes to stderr, and the only output after the banner, is:
+
 ```text
 Invalid PORT "abc": expected an integer from 0 to 65535.
 ```
 
-The value is interpolated through `JSON.stringify`, which is why it appears quoted. A port already taken by another process:
+The value is interpolated through `JSON.stringify`, which is why it appears quoted. A port already taken by another process produces the same banner and exit code, with this line from the application:
 
 ```text
 Port 3000 on 127.0.0.1 is already in use. Set PORT to a free port and try again.
@@ -137,15 +139,24 @@ The other rows behave the same way: `curl -i -X POST http://127.0.0.1:3000/hello
 npm test
 ```
 
-That runs `node --test` with no arguments. The runner discovers `tests/hello.test.js` through the `*.test.js` pattern, so no configuration file, no path argument and no test framework is involved. The summary it prints ends with these lines:
+That runs `node --test` with no arguments. The runner discovers `tests/hello.test.js` through the `*.test.js` pattern, so no configuration file, no path argument and no test framework is involved. Its summary reports these counts, in this order:
 
 ```text
 # tests 5
+# suites 1
 # pass 5
 # fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms <varies>
 ```
 
+An interactive terminal shows the same counts from the spec reporter, with `ℹ` in place of `#`.
+
 The five cases pin the whole contract: `GET /hello` returning the exact body `Hello world`, `GET /hello` with a query string, `HEAD /hello` returning the headers and no body, `POST /hello` returning `405` with `Allow: GET, HEAD`, and an unserved path returning `404` with `Not Found`. The suite binds port 0, so the operating system picks a free port and it runs happily beside a development server still holding 3000.
+
+A body mismatch fails loudly: `node:assert/strict` prints the expected and actual strings side by side, so a mismatch shows what the endpoint actually returned instead of the contract.
 
 ## How a request becomes a response
 
