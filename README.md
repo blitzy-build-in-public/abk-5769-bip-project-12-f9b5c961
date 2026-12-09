@@ -8,6 +8,14 @@ A minimal Node.js tutorial API with exactly one endpoint, `GET /hello`, which re
 
 Node.js **22.x** — verified on v22.23.5. The runtime is the only requirement, and it is worth reading here in prose because the `engines` field in `package.json` only warns on a mismatch; npm does not refuse to run. Nothing else is needed: no database, no Docker, no build tool, nothing to install.
 
+`node --version` is the first command of the flow this README documents, and the one that confirms the runtime before anything else runs:
+
+```bash
+node --version
+```
+
+It must print v22.x; on the machine this README was verified on it prints v22.23.5. `npm start`, the `curl` calls and `npm test` follow, in that order.
+
 ## Run it
 
 From the project root:
@@ -16,15 +24,19 @@ From the project root:
 npm start
 ```
 
-The application's own line in that output is:
+The transcript is five lines, four of them npm's:
 
 ```text
+
+> nodejs-hello-endpoint@1.0.0 start
+> node src/server.js
+
 Server listening on http://127.0.0.1:3000
 ```
 
-npm prints a blank line and two banner lines, each prefixed with `>`, naming the package and the script it runs, before that line appears; the server line is the one to watch for.
+npm prints the blank line, the two banner lines prefixed with `>` that name the package and the script it runs, and the second blank line. The last line is the application's own startup log, and it is the line to watch for: that single line is the acceptance signal that the process is listening, so compare it and ignore the banner, which npm prints for any script regardless of what the script does.
 
-**There is no install step.** The manifest declares no dependency, so `npm start` and `npm test` are all the commands this project has, and both work from a clean checkout.
+**There is no install step.** The manifest declares no dependency, so `npm start` and `npm test` are the only two scripts the project defines, and both work from a clean checkout with nothing to fetch.
 
 If port 3000 is already in use, start on another port:
 
