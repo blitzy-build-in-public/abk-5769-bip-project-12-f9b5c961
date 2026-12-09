@@ -25,6 +25,7 @@ const ALLOWED_METHODS = 'GET, HEAD';
 // It is the only place in the module that calls writeHead, so Content-Type and Content-Length
 // cannot drift between the success and error paths; extraHeaders exists for the Allow header
 // the 405 response carries and nothing else.
+// It returns undefined once the response is written.
 function sendText(res, statusCode, body, extraHeaders = {}) {
   // Content-Length counts octets, which is why it is measured rather than taken from the
   // string's length; the message is length-delimited and never chunked.
@@ -40,6 +41,7 @@ function sendText(res, statusCode, body, extraHeaders = {}) {
 // /hello, 405 with Allow for any other method there, 404 for every other path. Exported as the
 // seam a route table, middleware chain or framework adapter would wrap, and so the test suite
 // can drive it over a real socket.
+// It returns undefined, the response being written to res.
 function requestListener(req, res) {
   // A query string addresses the same endpoint. The match on the path itself is exact and
   // case-sensitive, so /hello/ and /HELLO fall through to 404.
@@ -70,7 +72,9 @@ function createServer() {
 // from the environment, refuses a port it cannot use with one sentence on stderr, and reports
 // the address the socket actually bound.
 function main() {
-  const host = process.env.HOST ?? '127.0.0.1';
+  // A set-but-empty HOST is treated as unset: an empty host makes listen bind the wildcard
+  // address, publishing the server to every attached network (CWE-1327).
+  const host = process.env.HOST || '127.0.0.1';
   const rawPort = process.env.PORT ?? '3000';
 
   // Only digits that fit a port are accepted. parseInt would read "3000abc" as 3000 and bind a
@@ -104,7 +108,8 @@ function main() {
   server.listen(port, host, () => {
     // Read the bound socket back so an ephemeral or overridden port is reported as it is.
     const address = server.address();
-    process.stdout.write(`Server listening on http://${address.address}:${address.port}\n`);
+    const shownHost = address.address.includes(':') ? `[${address.address}]` : address.address;
+    process.stdout.write(`Server listening on http://${shownHost}:${address.port}\n`);
   });
 }
 
