@@ -3,8 +3,8 @@
 // The runtime's own HTTP server is the whole stack: the project declares no dependency.
 const http = require('node:http');
 
-// Every fixed value the application emits is declared here, so no body or header value appears
-// as a literal inside a branch.
+// Every body and header value the application emits is declared here, so none appears as a
+// literal inside a branch.
 
 // Content-Type sent on every response, the error paths included.
 const TEXT_PLAIN = 'text/plain; charset=utf-8';
@@ -62,10 +62,45 @@ function requestListener(req, res) {
   sendText(res, 405, METHOD_NOT_ALLOWED_BODY, { Allow: ALLOWED_METHODS });
 }
 
-// createServer() returns a fresh, unstarted http.Server around requestListener. Exported so the
-// test suite can bind an ephemeral port while the documented entry point binds HOST and PORT.
+// connectListener(req, socket) answers a CONNECT request, which the runtime routes to the
+// server's 'connect' event with the bare socket rather than to requestListener: it applies the
+// same two pathname rules and writes the reply onto the socket itself, the head bytes it is
+// handed being ignored because nothing is tunnelled.
+// It returns undefined, the response having been written to socket and the socket ended.
+function connectListener(req, socket) {
+  // The runtime hands this socket over with the 'connect' event, so its errors are the application's
+  // from that point on: a client that hangs up before the reply is written makes the write fail, and
+  // without a listener of its own that failure arrives as an unhandled 'error' event and takes the
+  // process down (CWE-248). A socket that has failed has nothing left to answer, so it is destroyed.
+  socket.on('error', () => socket.destroy());
+
+  // A query string addresses the same endpoint, as in requestListener, and only /hello is served.
+  const pathname = req.url.split('?')[0];
+  const onHelloPath = pathname === '/hello';
+  const statusLine = onHelloPath ? '405 Method Not Allowed' : '404 Not Found';
+  const body = onHelloPath ? METHOD_NOT_ALLOWED_BODY : NOT_FOUND_BODY;
+  // A 405 carries Allow (RFC 9110 §15.5.6); a 404 carries no header beyond the two below.
+  const allowHeader = onHelloPath ? `Allow: ${ALLOWED_METHODS}\r\n` : '';
+
+  // Content-Length counts octets, measured as in sendText, so the reply is length-delimited; the
+  // socket is then ended rather than kept open, so no caller waits on it.
+  socket.end(
+    `HTTP/1.1 ${statusLine}\r\n`
+    + `Content-Type: ${TEXT_PLAIN}\r\n`
+    + `Content-Length: ${Buffer.byteLength(body, 'utf8')}\r\n`
+    + allowHeader
+    + '\r\n'
+    + body,
+  );
+}
+
+// createServer() returns a fresh, unstarted http.Server around requestListener, with the CONNECT
+// answer attached so that method reaches the routing table's replies too. Exported so the test
+// suite can bind an ephemeral port while the documented entry point binds HOST and PORT.
 function createServer() {
-  return http.createServer(requestListener);
+  const server = http.createServer(requestListener);
+  server.on('connect', connectListener);
+  return server;
 }
 
 // main() starts the server when this module runs as a program: it resolves the listen address
